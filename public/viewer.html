@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LivePin — Live Location</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="viewer-shell">
+    <!-- Full-Viewport Interactive Map -->
+    <div id="map" class="viewer-map-layer" aria-label="Interactive live location map"></div>
+
+    <!-- Floating Top-Left Identity Card -->
+    <header class="viewer-top-left">
+      <div class="viewer-identity-card">
+        <a href="/" class="brand-mark" aria-label="LivePin Home" title="LivePin Home">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 21s-6-5.686-6-10a6 6 0 1 1 12 0c0 4.314-6 10-6 10z"></path>
+            <circle cx="12" cy="11" r="2.2" fill="currentColor"></circle>
+          </svg>
+        </a>
+
+        <div class="viewer-identity-meta">
+          <div class="viewer-name-row">
+            <span id="sharerName" class="viewer-name">Loading...</span>
+            <span id="statusBadge" class="status-badge warn" role="status">
+              <span class="dot" aria-hidden="true"></span>
+              <span id="statusText">Connecting</span>
+            </span>
+          </div>
+          <span id="lastUpdatedTop" class="viewer-sub tabular">Connecting to LivePin...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Floating Top-Right Map Controls -->
+    <aside class="viewer-top-right" aria-label="Map controls">
+      <div class="viewer-controls-row">
+        <button id="followBtn" type="button" class="follow-pill" aria-pressed="true">
+          <span class="follow-dot" aria-hidden="true"></span>
+          <span id="followLabel">Following Pin</span>
+        </button>
+        <button id="themeBtn" type="button" class="viewer-theme-btn" aria-label="Toggle color theme" title="Toggle theme"></button>
+      </div>
+
+      <div class="zoom-stack">
+        <button id="zoomInBtn" type="button" class="zoom-stack-btn" aria-label="Zoom in" title="Zoom in">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"></path>
+          </svg>
+        </button>
+        <button id="zoomOutBtn" type="button" class="zoom-stack-btn" aria-label="Zoom out" title="Zoom out">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14"></path>
+          </svg>
+        </button>
+        <button id="recenterBtn" type="button" class="zoom-stack-btn recenter" aria-label="Recenter on live location" title="Recenter Map">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path>
+          </svg>
+        </button>
+        <button id="fitBothBtn" type="button" class="zoom-stack-btn hidden" aria-label="Fit both pins on map" title="Show both You &amp; Sharer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>
+          </svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Floating Bottom Telemetry Panel (Desktop Dock / Mobile Bottom Sheet) -->
+    <footer class="viewer-dock-wrap">
+      <div class="viewer-dock" aria-label="Live location telemetry">
+        <div class="dock-handle" aria-hidden="true"></div>
+
+        <div class="dock-mobile-head">
+          <span id="mobileCoordsText" class="coords-text tabular">Waiting for GPS...</span>
+          <button id="mobileFollowBtn" type="button" class="follow-pill" aria-pressed="true">
+            <span class="follow-dot" aria-hidden="true"></span>
+            <span id="mobileFollowLabel">Following Pin</span>
+          </button>
+        </div>
+
+        <div class="metric-cell">
+          <span class="metric-label">Current speed</span>
+          <span id="metricSpeed" class="metric-val tabular">--</span>
+        </div>
+
+        <div class="metric-cell">
+          <span class="metric-label">GPS accuracy</span>
+          <span id="metricAccuracy" class="metric-val tabular">--</span>
+        </div>
+
+        <div class="metric-cell">
+          <span class="metric-label">Last update</span>
+          <span id="metricUpdated" class="metric-val tabular">--</span>
+        </div>
+
+        <div class="metric-cell">
+          <span class="metric-label">Expires in</span>
+          <span id="viewerCountdown" class="metric-val live tabular">--:--</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Ended / Expired / Invalid Overlay Card -->
+    <div id="endedOverlay" class="ended-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="endedTitle">
+      <div class="ended-card">
+        <div class="ended-head">
+          <span class="ended-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 7v5l3 3"></path>
+            </svg>
+          </span>
+          <span id="endedBadge" class="status-badge error">
+            <span class="dot" aria-hidden="true"></span>
+            <span id="endedBadgeText">Expired</span>
+          </span>
+        </div>
+
+        <div class="field" style="gap: 6px;">
+          <h2 id="endedTitle" class="headline-sm">Link expired</h2>
+          <p id="endedDesc" class="body-md">This private link reached its scheduled duration and has been permanently deactivated.</p>
+        </div>
+
+        <a href="/" class="btn-primary">Share Your Location</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="/viewer.js"></script>
+</body>
+</html>
