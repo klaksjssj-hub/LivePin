@@ -294,7 +294,6 @@ function startGeolocationWatch() {
     (pos) => {
       clearErrors();
       setActiveBadge('live', 'LIVE');
-      updateActiveSubStatus();
 
       const loc = {
         lat: pos.coords.latitude,
@@ -307,6 +306,7 @@ function startGeolocationWatch() {
 
       trail.push([loc.lat, loc.lng]);
       if (trail.length > 30) trail.shift();
+      updateActiveSubStatus();
 
       if (activeMap) {
         activeMap.updateLocation(loc, { follow: true, trail });
