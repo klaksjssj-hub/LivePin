@@ -64,6 +64,7 @@ let watchId = null;
 let previewWatchId = null;
 let latestPreviewLoc = null;
 let countdownHandle = null;
+let keepAliveHandle = null;
 let wakeLock = null;
 let wakeLockActive = false;
 let latestQrSvg = '';
@@ -113,17 +114,35 @@ function clearErrors() {
   activeError.classList.add('hidden');
 }
 
+function updateActiveSubStatus() {
+  if (!activeSession || trail.length === 0) return;
+  activeSubStatus.textContent = wakeLockActive
+    ? 'Transmitting GPS · Keep screen unlocked'
+    : 'Transmitting GPS · Keep this tab open';
+}
+
 async function requestWakeLock() {
   wakeLockActive = false;
   try {
     if ('wakeLock' in navigator) {
       wakeLock = await navigator.wakeLock.request('screen');
       wakeLockActive = true;
+      wakeLock.addEventListener('release', () => {
+        wakeLockActive = false;
+        updateActiveSubStatus();
+      });
+      updateActiveSubStatus();
     }
   } catch {
     wakeLockActive = false;
   }
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && activeSession) {
+    requestWakeLock();
+  }
+});
 
 function releaseWakeLock() {
   if (wakeLock) {
@@ -145,6 +164,10 @@ function cleanupLocalSharing() {
   if (countdownHandle) {
     clearInterval(countdownHandle);
     countdownHandle = null;
+  }
+  if (keepAliveHandle) {
+    clearInterval(keepAliveHandle);
+    keepAliveHandle = null;
   }
   releaseWakeLock();
   activeSession = null;
@@ -184,9 +207,7 @@ function connectSenderWs(token, secret) {
     wsStatusText.style.color = 'var(--live)';
     if (trail.length > 0) {
       setActiveBadge('live', 'LIVE');
-      activeSubStatus.textContent = wakeLockActive
-        ? 'Transmitting real-time GPS · Wake Lock active'
-        : 'Transmitting real-time GPS';
+      updateActiveSubStatus();
     }
   });
 
@@ -273,9 +294,7 @@ function startGeolocationWatch() {
     (pos) => {
       clearErrors();
       setActiveBadge('live', 'LIVE');
-      activeSubStatus.textContent = wakeLockActive
-        ? 'Transmitting real-time GPS · Wake Lock active'
-        : 'Transmitting real-time GPS';
+      updateActiveSubStatus();
 
       const loc = {
         lat: pos.coords.latitude,
@@ -393,6 +412,12 @@ async function startSharing() {
     await requestWakeLock();
     connectSenderWs(session.token, session.secret);
     startGeolocationWatch();
+
+    keepAliveHandle = setInterval(() => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'ping' }));
+      }
+    }, 240_000);
   } catch (err) {
     showIdleError(err.message || 'Could not start sharing.');
     cleanupLocalSharing();
